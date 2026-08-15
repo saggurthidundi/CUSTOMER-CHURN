@@ -7,6 +7,5 @@ shap
 streamlit
 plotly
 joblib
-mlflow
 fastapi
 uvicorn

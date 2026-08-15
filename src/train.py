@@ -1,5 +1,4 @@
 import joblib
-import mlflow
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -19,29 +18,22 @@ def run_training_pipeline():
         "XGBoost": XGBClassifier(n_estimators=100, max_depth=4, learning_rate=0.1, random_state=42, eval_metric='logloss')
     }
 
-    mlflow.set_experiment("Customer_Churn_Models")
     production_model = None
+    best_auc = 0.0
 
     for name, model in models.items():
-        with mlflow.start_run(run_name=name):
-            model.fit(X_train, y_train)
-            preds = model.predict(X_test)
-            probs = model.predict_proba(X_test)[:, 1]
+        model.fit(X_train, y_train)
+        preds = model.predict(X_test)
+        probs = model.predict_proba(X_test)[:, 1]
 
-            auc = roc_auc_score(y_test, probs)
-            mlflow.log_metrics({
-                "accuracy": accuracy_score(y_test, preds),
-                "precision": precision_score(y_test, preds),
-                "recall": recall_score(y_test, preds),
-                "f1_score": f1_score(y_test, preds),
-                "roc_auc": auc
-            })
-            print(f"{name} AUC: {auc:.4f}")
+        auc = roc_auc_score(y_test, probs)
+        print(f"{name} AUC: {auc:.4f}")
 
-            if name == "XGBoost":
-                production_model = model
+        if auc > best_auc:
+            best_auc = auc
+            production_model = model
 
-    print(f"\nDeploying {production_model.__class__.__name__} to production...")
+    print(f"\nDeploying best model to production...")
     joblib.dump(production_model, MODEL_PATH)
     joblib.dump(scaler, SCALER_PATH)
     joblib.dump(feature_cols, COLS_PATH)
